@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Mi entrenamiento</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2522;--soft:#5b6762;--line:#dcdfd9;--go:#1f6f54;--goSoft:#e2efe8}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1c2320;--ink:#eef2ef;--soft:#a5b1ab;--line:#33403a;--go:#6fcfa8;--goSoft:#21382f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif;padding:20px 16px 120px}
+main{max-width:640px;margin:auto}h1{font-size:28px;line-height:1.2;margin:8px 0 4px}.sub{color:var(--soft);margin:0 0 20px}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px}
+h2{font-size:21px;line-height:1.25;margin:0}.en{color:var(--soft);font-size:15px;margin:2px 0 0}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}.pics img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--line);display:block}
+.dose{font-size:20px;font-weight:650;margin:0 0 10px}.sets{display:flex;flex-wrap:wrap;gap:10px}
+.sets button{width:52px;height:52px;border-radius:50%;border:2px solid var(--go);background:none;color:var(--go);font:600 18px system-ui;cursor:pointer}.sets button[aria-pressed=true]{background:var(--go);color:var(--card)}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--go);font-weight:600;min-height:32px}ol{padding-left:22px;margin:8px 0 0}li{margin:0 0 8px}
+#rest{position:fixed;left:0;right:0;bottom:0;background:var(--goSoft);border-top:1px solid var(--line);padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:20px;font-weight:650;font-size:20px;font-variant-numeric:tabular-nums}
+#rest[hidden]{display:none}#rest button{font:600 16px system-ui;padding:10px 16px;border-radius:10px;border:1px solid var(--go);background:none;color:var(--go)}
+:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+</style></head><body><main id="app"><p>Cargando…</p></main>
+<div id="rest" role="timer" hidden><span id="clock"></span><button id="skip">Saltar</button></div>
+<script>
+// Link format: #t=Title&e=slug~sets~reps~restSeconds~Label,slug~...
+// The plan sits after the # so it is never sent to the web server.
+const app=document.getElementById('app'),rest=document.getElementById('rest'),clock=document.getElementById('clock');let tick,library;
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+function stop(){clearInterval(tick);rest.hidden=true}
+document.getElementById('skip').onclick=stop;
+function startRest(sec){clearInterval(tick);if(!sec)return;const end=Date.now()+sec*1000;rest.hidden=false;
+  const show=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=s?'Descansa '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'¡Siguiente serie!';if(!s){clearInterval(tick);setTimeout(()=>{if(clock.textContent[0]==='¡')rest.hidden=true},4000)}};show();tick=setInterval(show,250)}
+async function draw(){stop();
+  try{library=library||new Map((await (await fetch('exercises.json')).json()).map(x=>[x.s,x]))}catch(e){app.replaceChildren(el('p','No se pudo cargar. Revisa tu internet y vuelve a abrir el enlace.'));return}
+  const q=new URLSearchParams(location.hash.slice(1)),items=(q.get('e')||'').split(',').filter(Boolean).slice(0,20).map(p=>p.split('~').map(v=>v.trim()));
+  const title=q.get('t')||'Mi entrenamiento';document.title=title;app.replaceChildren(el('h1',title));
+  if(!items.length){app.append(el('p','Abre esta página desde el enlace que te da Claude en tu plan.','sub'));return}
+  app.append(el('p','Toca un número al terminar cada serie.','sub'));
+  for(const [slug,sets,reps,pause,label] of items){const x=library.get(slug),a=el('article');
+    if(!x){a.append(el('h2',label||slug),el('p','No encontré este ejercicio. Pídele a Claude que corrija el enlace.','en'));app.append(a);continue}
+    a.append(el('h2',label||x.n));if(label){const en=el('p',x.n,'en');en.lang='en';a.append(en)}
+    if(x.p.length){const g=el('div',null,'pics');x.p.slice(0,2).forEach((u,i)=>{const m=el('img');m.src=u;m.loading='lazy';m.alt=(label||x.n)+(i?', final':', inicio');g.append(m)});a.append(g)}
+    const n=Math.min(10,Math.max(1,parseInt(sets)||1)),sec=Math.min(600,parseInt(pause)||0);
+    a.append(el('p',n+(n>1?' series':' serie')+(reps?' de '+reps:'')+(sec?', descanso '+sec+' s':''),'dose'));
+    const row=el('div',null,'sets');for(let i=1;i<=n;i++){const b=el('button',i);b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Serie '+i);b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);on?startRest(sec):stop()};row.append(b)}a.append(row);
+    if(x.i.length){const d=el('details');d.append(el('summary','Ver los pasos (en inglés)'));const o=el('ol');o.lang='en';x.i.forEach(s=>o.append(el('li',s)));d.append(o);a.append(d)}
+    app.append(a)}}
+addEventListener('hashchange',draw);draw();
+</script></body></html>
